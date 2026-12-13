@@ -55,6 +55,17 @@ Antes da primeira iteração do teste de produtos, a função `setup()` em [perf
 
 Com os cinco termos atuais, são 11 requisições no total (1 de disponibilidade e 10 de produtos) e 20 checks. O threshold exige que todos os checks passem.
 
+## Métricas customizadas de duração
+
+Em [load.js](helpers/load.js), cada consulta registra a duração da requisição em milissegundos com `Trend.add()`, usando o valor de `timings.duration` da resposta. O segundo argumento de `new Trend(nome, true)` indica ao k6 que os valores representam tempo.
+
+| Métrica | Requisição |
+| --- | --- |
+| `listagem_produtos_duration` | `GET /products` |
+| `pesquisa_produtos_duration` | `GET /search/products?q=termo` |
+
+Nos testes `products` e `closed`, consulte a coluna `avg` de cada métrica no resumo do k6 para comparar a duração média de cada endpoint com o limite de 400 ms. As pausas do `sleep()` e a consulta a `GET /status` ficam fora dessas duas métricas.
+
 ## CT-01 - Modelo Fechado de Carga
 
 Com a API em execução, rode o cenário de carga de produtos na raiz do projeto.
