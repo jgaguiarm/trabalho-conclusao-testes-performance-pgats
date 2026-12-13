@@ -66,6 +66,19 @@ Em [load.js](helpers/load.js), cada consulta registra a duração da requisiçã
 
 Nos testes `products` e `closed`, consulte a coluna `avg` de cada métrica no resumo do k6 para comparar a duração média de cada endpoint com o limite de 400 ms. As pausas do `sleep()` e a consulta a `GET /status` ficam fora dessas duas métricas.
 
+### Thresholds por endpoint
+
+Em [performance.tes.js](tests/performance.tes.js), os cenários `products` e `closed` avaliam os limites da listagem e da pesquisa separadamente.
+
+| Endpoint | Duração média de até 400 ms (`avg<=400`) | Erros de até 1% (`rate<=0.01`) |
+| --- | --- | --- |
+| `GET /products` | `listagem_produtos_duration` | `listagem_produtos_erros` |
+| `GET /search/products` | `pesquisa_produtos_duration` | `pesquisa_produtos_erros` |
+
+Em [load.js](helpers/load.js), cada métrica `Rate` registra uma amostra por requisição. Para este teste, consideramos erro da aplicação uma resposta HTTP 5xx, como 503. Respostas 4xx e falhas de conexão ficam fora da contagem de erros da aplicação, mas falham no check de status 200.
+
+O threshold de checks continua exigindo 100% de sucesso em todos os cenários. Assim, mesmo que a taxa de erros fique dentro do limite de 1%, um check com falha reprova a execução. Para identificar qual limite foi ultrapassado, consulte cada métrica na seção `THRESHOLDS` do resumo do k6.
+
 ## CT-01 - Modelo Fechado de Carga
 
 Com a API em execução, rode o cenário de carga de produtos na raiz do projeto.

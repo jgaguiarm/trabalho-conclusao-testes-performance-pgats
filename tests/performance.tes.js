@@ -31,9 +31,18 @@ const quick = {
   iterations: test === 'products' ? terms.length : 1,
 };
 
+const thresholds = { checks: ['rate==1'] };
+
+if (test !== 'smoke') {
+  thresholds.listagem_produtos_duration = ['avg<=400'];
+  thresholds.pesquisa_produtos_duration = ['avg<=400'];
+  thresholds.listagem_produtos_erros = ['rate<=0.01'];
+  thresholds.pesquisa_produtos_erros = ['rate<=0.01'];
+}
+
 export const options = {
   scenarios: { [test]: test === 'closed' ? closed : quick },
-  thresholds: { checks: ['rate==1'] },
+  thresholds,
 };
 
 export function setup() {
