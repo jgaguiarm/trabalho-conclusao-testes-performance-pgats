@@ -64,11 +64,11 @@ Em [load.js](helpers/load.js), cada consulta registra a duração da requisiçã
 | `listagem_produtos_duration` | `GET /products` |
 | `pesquisa_produtos_duration` | `GET /search/products?q=termo` |
 
-Nos testes `products` e `closed`, consulte a coluna `avg` de cada métrica no resumo do k6 para comparar a duração média de cada endpoint com o limite de 400 ms. As pausas do `sleep()` e a consulta a `GET /status` ficam fora dessas duas métricas.
+Nos testes `products`, `closed` e `open`, consulte a coluna `avg` de cada métrica no resumo do k6 para comparar a duração média de cada endpoint com o limite de 400 ms. As pausas do `sleep()` e a consulta a `GET /status` ficam fora dessas duas métricas.
 
 ### Thresholds por endpoint
 
-Em [performance.tes.js](tests/performance.tes.js), os cenários `products` e `closed` avaliam os limites da listagem e da pesquisa separadamente.
+Em [performance.tes.js](tests/performance.tes.js), os cenários `products`, `closed` e `open` avaliam os limites da listagem e da pesquisa separadamente.
 
 | Endpoint | Duração média de até 400 ms (`avg<=400`) | Erros de até 1% (`rate<=0.01`) |
 | --- | --- | --- |
@@ -102,3 +102,25 @@ O cenário começa com 0 VUs e usa três etapas (`stages`) ao longo de dois minu
 No cenário `closed`, [load.js](helpers/load.js) usa `sleep(thinkTime)` para simular o tempo que o usuário leva para observar os produtos. Cada VU espera um segundo entre a listagem e a pesquisa e mais um segundo após a pesquisa. Essas pausas entram na duração da iteração (`iteration_duration`) e ficam fora do tempo das requisições HTTP (`http_req_duration`).
 
 O cenário usa o mesmo `setup()`, os termos do `SharedArray` e os checks do teste rápido de produtos. Para conferir os cinco termos uma vez, sem pausas, use `TEST=products`.
+
+## CT-02 - Modelo Aberto de Carga
+
+Com a API em execução, rode o teste na raiz do projeto.
+
+```bash
+k6 run -e TEST=open tests/performance.tes.js
+```
+
+Em [performance.tes.js](tests/performance.tes.js), o executor `ramping-arrival-rate` controla quantas iterações começam por segundo (`timeUnit: '1s'`). O k6 pode iniciar uma nova iteração com outro VU enquanto o anterior aguarda a resposta da API.
+
+| Etapa | Duração | Iterações por segundo |
+| --- | --- | --- |
+| Ramp-up | 30 segundos | Aumenta de 0 para 40 |
+| Sustentação | 1 minuto | Mantém 40 |
+| Ramp-down | 30 segundos | Reduz de 40 para 0 |
+
+Cada iteração lista os produtos e depois pesquisa um termo do `SharedArray`, sem pausas. Durante a sustentação, 40 iterações por segundo correspondem a aproximadamente 80 requisições por segundo quando o fluxo se estabiliza. A média geral do relatório inclui as etapas de subida e descida.
+
+O k6 reserva 130 VUs (`preAllocatedVUs`). Por exemplo, se cada iteração levar 3 segundos, serão necessários cerca de 120 VUs para iniciar 40 iterações por segundo. A métrica `dropped_iterations` indica quantas iterações programadas o k6 deixou de iniciar.
+
+Para avaliar o resultado, verifique os thresholds de cada endpoint. Mesmo com todas as respostas HTTP 200, o k6 encerra com código de erro se a duração média ultrapassar 400 ms.
