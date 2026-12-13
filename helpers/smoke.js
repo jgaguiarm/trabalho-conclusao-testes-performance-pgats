@@ -1,6 +1,7 @@
 import { check } from 'k6';
 import { postUserRegister } from './requests/postUserRegister.js';
 import { postUserLogin } from './requests/postUserLogin.js';
+import { getAuthMe } from './requests/getAuthMe.js';
 
 export function smoke(baseUrl) {
   const user = {
@@ -16,10 +17,19 @@ export function smoke(baseUrl) {
   if (!created) return;
 
   const login = postUserLogin(baseUrl, user);
-  check(login, {
+  const loggedIn = check(login, {
     'login retorna 200': (res) => res.status === 200,
     'login retorna token': (res) => res.status === 200 && !!res.json('token'),
     'login identifica o usuário cadastrado': (res) =>
+      res.status === 200 && res.json('user.email') === user.email,
+  });
+  if (!loggedIn) return;
+
+  const token = login.json('token');
+  const profile = getAuthMe(baseUrl, token);
+  check(profile, {
+    'consulta do perfil retorna 200': (res) => res.status === 200,
+    'perfil pertence ao usuário cadastrado': (res) =>
       res.status === 200 && res.json('user.email') === user.email,
   });
 }
