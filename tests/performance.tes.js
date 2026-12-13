@@ -6,17 +6,33 @@ import { load } from '../helpers/load.js';
 const baseUrl = __ENV.BASE_URL || 'http://localhost:3000';
 const test = __ENV.TEST || 'smoke';
 
-if (test !== 'smoke' && test !== 'products') {
-  throw new Error('Use TEST=smoke ou TEST=products');
+if (!['smoke', 'products', 'closed'].includes(test)) {
+  throw new Error('Use TEST=smoke, TEST=products ou TEST=closed');
 }
 
 const terms = new SharedArray('termos de pesquisa', () => {
   return JSON.parse(open('../data/products.json'));
 });
 
-export const options = {
+// CT-01 - Modelo Fechado: carga baseada na quantidade de usuários virtuais
+const closed = {
+  executor: 'ramping-vus',
+  startVUs: 0,
+  stages: [
+    { duration: '30s', target: 10 }, // Ramp-up
+    { duration: '1m', target: 10 },  // Sustentação
+    { duration: '30s', target: 0 },  // Ramp-down
+  ],
+};
+
+const quick = {
+  executor: 'shared-iterations',
   vus: 1,
   iterations: test === 'products' ? terms.length : 1,
+};
+
+export const options = {
+  scenarios: { [test]: test === 'closed' ? closed : quick },
   thresholds: { checks: ['rate==1'] },
 };
 
@@ -30,9 +46,9 @@ export function setup() {
 }
 
 export default function () {
-  if (test === 'products') {
+  if (test !== 'smoke') {
     const term = terms[__ITER % terms.length];
-    load(baseUrl, term);
+    load(baseUrl, term, test === 'closed' ? 1 : 0);
   } else {
     smoke(baseUrl);
   }

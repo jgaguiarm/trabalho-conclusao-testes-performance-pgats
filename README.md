@@ -54,3 +54,27 @@ Em cada iteração, [load.js](helpers/load.js) executa duas consultas em sequên
 Antes da primeira iteração do teste de produtos, a função `setup()` em [performance.tes.js](tests/performance.tes.js) consulta `GET /status` uma única vez. A API precisa responder com HTTP 200 e o campo `status` igual a `ok`. Se a verificação falhar, o k6 interrompe a execução antes das consultas de produtos. O smoke de autenticação continua independente e pula essa verificação.
 
 Com os cinco termos atuais, são 11 requisições no total (1 de disponibilidade e 10 de produtos) e 20 checks. O threshold exige que todos os checks passem.
+
+## CT-01 - Modelo Fechado de Carga
+
+Com a API em execução, rode o cenário de carga de produtos na raiz do projeto.
+
+```bash
+k6 run -e TEST=closed tests/performance.tes.js
+```
+
+Em [performance.tes.js](tests/performance.tes.js), o executor `ramping-vus` controla quantos usuários virtuais executam o fluxo de produtos ao mesmo tempo. Cada VU precisa terminar uma iteração antes de iniciar a próxima. Por isso, se a API demorar mais para responder, o mesmo número de usuários fará menos requisições por segundo.
+
+O cenário começa com 0 VUs e usa três etapas (`stages`) ao longo de dois minutos.
+
+| Etapa | Duração | Usuários virtuais |
+| --- | --- | --- |
+| Ramp-up | 30 segundos | Aumenta de 0 para 10 |
+| Sustentação | 1 minuto | Mantém 10 |
+| Ramp-down | 30 segundos | Reduz de 10 para 0 |
+
+### Tempo de interação (Think Time)
+
+No cenário `closed`, [load.js](helpers/load.js) usa `sleep(thinkTime)` para simular o tempo que o usuário leva para observar os produtos. Cada VU espera um segundo entre a listagem e a pesquisa e mais um segundo após a pesquisa. Essas pausas entram na duração da iteração (`iteration_duration`) e ficam fora do tempo das requisições HTTP (`http_req_duration`).
+
+O cenário usa o mesmo `setup()`, os termos do `SharedArray` e os checks do teste rápido de produtos. Para conferir os cinco termos uma vez, sem pausas, use `TEST=products`.
