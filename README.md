@@ -124,3 +124,30 @@ Cada iteração lista os produtos e depois pesquisa um termo do `SharedArray`, s
 O k6 reserva 130 VUs (`preAllocatedVUs`). Por exemplo, se cada iteração levar 3 segundos, serão necessários cerca de 120 VUs para iniciar 40 iterações por segundo. A métrica `dropped_iterations` indica quantas iterações programadas o k6 deixou de iniciar.
 
 Para avaliar o resultado, verifique os thresholds de cada endpoint. Mesmo com todas as respostas HTTP 200, o k6 encerra com código de erro se a duração média ultrapassar 400 ms.
+
+## Relatórios HTML do Web Dashboard
+
+- [CT-01 — Modelo fechado](reports/CT-01-modelo-fechado.html)
+- [CT-02 — Modelo aberto](reports/CT-02-modelo-aberto.html)
+
+Para visualizar os gráficos, abra o arquivo HTML localmente no navegador. Se estiver no GitHub, baixe o arquivo primeiro.
+
+### Como gerar os relatórios
+
+Com a API em execução, abra um terminal Bash na raiz do projeto. Execute um cenário por vez para evitar que a carga de um interfira nos resultados do outro. Os comandos abaixo substituem os arquivos existentes em `reports/`.
+
+```bash
+mkdir -p reports
+
+K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_PORT=-1 \
+K6_WEB_DASHBOARD_EXPORT=reports/CT-01-modelo-fechado.html \
+k6 run -e TEST=closed tests/performance.tes.js
+```
+
+```bash
+K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_PORT=-1 \
+K6_WEB_DASHBOARD_EXPORT=reports/CT-02-modelo-aberto.html \
+k6 run -e TEST=open tests/performance.tes.js
+```
+
+A opção `K6_WEB_DASHBOARD_PORT=-1` desativa o servidor do painel ao vivo. O k6 grava o HTML ao final da execução, inclusive quando um threshold é violado. Nesse caso, o k6 retorna o código 99. Consulte a seção `THRESHOLDS` no terminal para identificar as métricas que ultrapassaram os limites.
