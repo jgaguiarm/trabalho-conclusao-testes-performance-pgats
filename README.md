@@ -1,30 +1,59 @@
 # Testes de performance da API de eCommerce com k6
 
-## Smoke test de autenticação
+Este projeto avalia a listagem e a pesquisa de produtos na [API de eCommerce da disciplina](https://github.com/tiagotaq/ecommerce_performance_lab_api). O objetivo é comparar o desempenho sob dois modelos de carga e verificar, por endpoint, os limites de 400 ms de duração média e 1% de erros HTTP 5xx.
 
-Um usuário virtual (VU) executa uma única iteração. Ele se cadastra em `POST /auth/register`, faz login em `POST /auth/login` e consulta o próprio perfil em `GET /auth/me`. Se o cadastro ou o login falhar, o fluxo termina antes da próxima requisição.
+Os dois endpoints ultrapassaram o limite de duração no CT-02. O [documento de evidências](docs/evidencias-testes-performance.pdf) compara os resultados e inclui as requisições e os trechos do teste.
 
-### Como executar
+## Como executar
 
-Com Node.js, npm e k6 instalados, execute na raiz do projeto para instalar as dependências e iniciar a API local:
+### Pré-requisitos
+
+Instale Git, Node.js com npm e k6. A validação foi feita com Node.js 22.23.4, npm 10.9.9 e k6 2.4.0. O comando `npm ci` instala as dependências da API. O k6 precisa estar disponível separadamente no terminal.
+
+### Iniciar a API
+
+O código da API já está em `src/`. A aplicação usa dados em memória, sem banco externo. No primeiro terminal, execute os comandos abaixo e mantenha a API em execução.
 
 ```bash
+git clone https://github.com/jgaguiarm/trabalho-conclusao-testes-performance-pgats.git
+cd trabalho-conclusao-testes-performance-pgats
 npm ci
 npm start
 ```
 
-Com a API em execução, abra outro terminal na raiz do projeto e rode o teste:
+Abra [http://localhost:3000/status](http://localhost:3000/status) e confira se o campo `status` retorna `ok`.
 
-```bash
-k6 run tests/performance.tes.js
-```
+### Escolher o cenário
+
+Em outro terminal, na raiz do projeto, execute um cenário por vez. A API considera o tráfego total recebido no último segundo, por isso chamadas simultâneas de outros testes podem alterar os resultados.
+
+| Cenário | Comando | Carga |
+| --- | --- | --- |
+| Smoke de autenticação | `k6 run tests/performance.tes.js` | 1 VU, 1 iteração |
+| Verificação dos produtos | `k6 run -e TEST=products tests/performance.tes.js` | 1 VU, 5 iterações |
+| CT-01 · Modelo fechado | `k6 run -e TEST=closed tests/performance.tes.js` | Até 10 VUs em 2 minutos |
+| CT-02 · Modelo aberto | `k6 run -e TEST=open tests/performance.tes.js` | Até 40 iterações/s em 2 minutos |
+
+Se a porta 3000 estiver ocupada, use `PORT=13001 npm start` no Bash e acrescente `-e BASE_URL=http://localhost:13001` ao comando do k6 antes do caminho do teste.
+
+## Estrutura do projeto
+
+- [tests/performance.tes.js](tests/performance.tes.js) seleciona o cenário e configura a carga, os thresholds e o `setup()`.
+- [helpers/](helpers/) reúne os fluxos, as requisições HTTP e as métricas customizadas.
+- [data/](data/) contém os termos de pesquisa.
+- [reports/](reports/) contém os dois relatórios HTML do k6.
+- [docs/](docs/) contém o PDF com as evidências dos problemas de desempenho.
+
+## Smoke test de autenticação
+
+Um usuário virtual (VU) executa uma única iteração. Ele se cadastra em `POST /auth/register`, faz login em `POST /auth/login` e consulta o próprio perfil em `GET /auth/me`. Se o cadastro ou o login falhar, o fluxo termina antes da próxima requisição.
 
 ### Conceitos aplicados
 
 | Conceito | Aplicação no smoke test |
 | --- | --- |
 | Modularização | [performance.tes.js](tests/performance.tes.js) configura a execução, [smoke.js](helpers/smoke.js) organiza o fluxo e [helpers/requests](helpers/requests) contém uma função por requisição. |
-| Variável de ambiente | O arquivo de teste lê `__ENV.BASE_URL`. O valor padrão é `http://localhost:3000`. Para mudar a porta, use `k6 run -e BASE_URL=http://localhost:3001 tests/performance.tes.js`. |
+| Variável de ambiente | O arquivo de teste lê `__ENV.BASE_URL`. O valor padrão é `http://localhost:3000`. Para mudar a porta, use `k6 run -e BASE_URL=http://localhost:13001 tests/performance.tes.js`. |
 | Dados dinâmicos | Em `smoke.js`, o e-mail combina o horário em milissegundos, o identificador do VU e o número da iteração para evitar cadastros repetidos. |
 | Reaproveitamento de dados | `smoke.js` extrai o JWT da resposta do login. [getAuthMe.js](helpers/requests/getAuthMe.js) envia esse token no cabeçalho `Authorization: Bearer <token>` para consultar o perfil. |
 | Checks | `smoke.js` verifica os três códigos HTTP esperados (201, 200 e 200), a presença do token e o e-mail do usuário nas respostas de login e de consulta do perfil. |
@@ -32,17 +61,11 @@ k6 run tests/performance.tes.js
 
 ## Listagem e pesquisa de produtos com SharedArray
 
-Com a API em execução, use a variável de ambiente `TEST` para selecionar o fluxo de produtos. Sem essa variável, o k6 executa o smoke de autenticação.
-
-```bash
-k6 run -e TEST=products tests/performance.tes.js
-```
-
 ### Teste orientado a dados (Data Driven Test)
 
 Na inicialização, [performance.tes.js](tests/performance.tes.js) lê os termos de [data/products.json](data/products.json) com `open()` e converte o JSON em uma lista com `JSON.parse()`. O `SharedArray` permite que os usuários virtuais compartilhem essa lista em memória.
 
-Nesta execução, 1 VU realiza uma iteração por termo. A expressão `__ITER % terms.length` usa o número da iteração do VU para escolher o termo e volta ao início se houver mais iterações do que termos. Para incluir outra pesquisa, adicione à lista um trecho do nome de um produto existente, respeitando maiúsculas e minúsculas.
+No teste rápido (`TEST=products`), um VU realiza uma iteração por termo. A expressão `__ITER % terms.length` usa o número da iteração do VU para escolher o termo e volta ao início se houver mais iterações do que termos. Para incluir outra pesquisa, adicione à lista um trecho do nome de um produto existente, respeitando maiúsculas e minúsculas.
 
 Em cada iteração, [load.js](helpers/load.js) executa duas consultas em sequência.
 
@@ -81,12 +104,6 @@ O threshold de checks continua exigindo 100% de sucesso em todos os cenários. A
 
 ## CT-01 - Modelo Fechado de Carga
 
-Com a API em execução, rode o cenário de carga de produtos na raiz do projeto.
-
-```bash
-k6 run -e TEST=closed tests/performance.tes.js
-```
-
 Em [performance.tes.js](tests/performance.tes.js), o executor `ramping-vus` controla quantos usuários virtuais executam o fluxo de produtos ao mesmo tempo. Cada VU precisa terminar uma iteração antes de iniciar a próxima. Por isso, se a API demorar mais para responder, o mesmo número de usuários fará menos requisições por segundo.
 
 O cenário começa com 0 VUs e usa três etapas (`stages`) ao longo de dois minutos.
@@ -104,12 +121,6 @@ No cenário `closed`, [load.js](helpers/load.js) usa `sleep(thinkTime)` para sim
 O cenário usa o mesmo `setup()`, os termos do `SharedArray` e os checks do teste rápido de produtos. Para conferir os cinco termos uma vez, sem pausas, use `TEST=products`.
 
 ## CT-02 - Modelo Aberto de Carga
-
-Com a API em execução, rode o teste na raiz do projeto.
-
-```bash
-k6 run -e TEST=open tests/performance.tes.js
-```
 
 Em [performance.tes.js](tests/performance.tes.js), o executor `ramping-arrival-rate` controla quantas iterações começam por segundo (`timeUnit: '1s'`). O k6 pode iniciar uma nova iteração com outro VU enquanto o anterior aguarda a resposta da API.
 
