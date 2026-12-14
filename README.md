@@ -151,3 +151,14 @@ k6 run -e TEST=open tests/performance.tes.js
 ```
 
 A opção `K6_WEB_DASHBOARD_PORT=-1` desativa o servidor do painel ao vivo. O k6 grava o HTML ao final da execução, inclusive quando um threshold é violado. Nesse caso, o k6 retorna o código 99. Consulte a seção `THRESHOLDS` no terminal para identificar as métricas que ultrapassaram os limites.
+
+## Evidências de desempenho
+
+Na execução do CT-02 registrada nos relatórios, a duração média ultrapassou o limite de 400 ms nos dois endpoints. Todas as consultas retornaram HTTP 200.
+
+| Endpoint | Média no CT-01 | Média no CT-02 |
+| --- | ---: | ---: |
+| `GET /products` | 51,14 ms | 678,18 ms |
+| `GET /search/products` | 52,77 ms | 1.603,20 ms |
+
+O [relatório de evidências em PDF](docs/evidencias-testes-performance.pdf) apresenta as requisições, o comparativo das execuções e os comandos para reproduzir os testes.
